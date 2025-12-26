@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sphere Battle Evo v10</title>
+    <style>
+        body { 
+            margin: 0; overflow: hidden; background-color: #050505; 
+            touch-action: none; font-family: 'Segoe UI', sans-serif; 
+            user-select: none; -webkit-user-select: none;
+            width: 100%; height: 100%; position: fixed;
+        }
+        #game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #080808; display: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        #fsBtn {
+            position: fixed; top: max(20px, env(safe-area-inset-top) + 20px); left: max(20px, env(safe-area-inset-left) + 20px);
+            background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px;
+            padding: 8px 12px; font-size: 11px; font-weight: bold; pointer-events: auto; cursor: pointer; 
+            z-index: 99999; backdrop-filter: blur(4px);
+        }
+
+        #setup-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #001133, #000510);
+            z-index: 20000; display: flex; flex-direction: row; padding: 20px; box-sizing: border-box;
+            color: white; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        }
+        .setup-left { flex: 1; padding-right: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        .setup-right { width: 240px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 20px; flex-shrink: 0; position: relative; }
+        
+        .tab-container { display: flex; gap: 10px; margin-bottom: 10px; width: 100%; }
+        .tab-btn { flex: 1; padding: 10px; background: #222; border: 1px solid #444; color: #888; text-align: center; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 12px; transition: 0.2s; }
+        .tab-btn.active-p { background: #0088ff; color: white; border-color: #00aaff; box-shadow: 0 0 10px #0088ff; }
+        .tab-btn.active-e { background: #ff4444; color: white; border-color: #ff6666; box-shadow: 0 0 10px #ff4444; }
+
+        h1 { font-size: 24px; color: #00aaff; margin: 0 0 10px 0; text-align: center; text-shadow: 0 0 15px #00aaff; letter-spacing: 2px; }
+        
+        .cat-title { font-size: 14px; font-weight: bold; border-bottom: 2px solid; margin-bottom: 8px; padding-bottom: 2px; display: inline-block; width: 100%; }
+        .cat-equip { color: #00ff88; border-color: #00ff88; }
+        .cat-tech { color: #00ccff; border-color: #00ccff; }
+        .cat-special { color: #ff4444; border-color: #ff4444; }
+
+        .color-row { display: flex; gap: 15px; margin-bottom: 10px; }
+        .c-opt { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #333; cursor: pointer; transition: transform 0.1s; }
+        .c-opt.selected { border-color: white; transform: scale(1.15); box-shadow: 0 0 10px white; }
+        .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+        .gear-card {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+            padding: 8px; border-radius: 6px; cursor: pointer; transition: all 0.1s; position: relative; overflow: hidden;
+        }
+        .gear-card.type-1 { border-left: 3px solid #00ff88; }
+        .gear-card.type-2 { border-left: 3px solid #00ccff; }
+        .gear-card.type-3 { border-left: 3px solid #ff4444; background: rgba(255, 68, 68, 0.1); }
+        .gear-card.selected { background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 10px rgba(255,255,255,0.2); border-color: white; }
+        .g-name { font-weight: bold; font-size: 12px; display: block; margin-bottom: 2px; color: #fff; }
+        .g-desc { font-size: 9px; color: #ccc; line-height: 1.1; }
+
+        #start-btn {
+            width: 100%; padding: 25px 0; font-size: 22px; font-weight: bold;
+            background: linear-gradient(90deg, #00aaff, #0066cc); border: none; border-radius: 12px;
+            color: white; box-shadow: 0 0 20px rgba(0,170,255,0.4); cursor: pointer; margin-top: 20px;
+        }
+        .mode-btn { width: 100%; padding: 12px; margin-bottom: 5px; background: #222; border: 1px solid #444; color: #ccc; cursor: pointer; border-radius: 8px; font-weight: bold; font-size: 14px; margin-top: 10px; }
+        .mode-btn.cpu-mode { background: #442222; color: #ff8888; border-color: #ff4444; }
+        .mode-btn.dummy-mode { background: #224422; color: #88ff88; border-color: #44ff44; }
+
+        .move-hint { position: fixed; bottom: 50px; left: 50px; width: 140px; height: 140px; border: 2px dashed rgba(0, 170, 255, 0.15); border-radius: 50%; pointer-events: none; display: flex; justify-content: center; align-items: center; color: rgba(255,255,255,0.15); font-size: 14px; letter-spacing: 2px; z-index: 5; }
+        #ui { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        .hud-container { position: absolute; top: 20px; width: 100%; display: flex; justify-content: center; gap: 30px; }
+        .hud-box { width: 35%; max-width: 250px; }
+        .bar-frame { width: 100%; height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.1s linear; }
+        #p-hp { background: #00aaff; box-shadow: 0 0 10px #00aaff; }
+        #e-hp { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+        .label { font-size: 10px; color: #888; text-align: center; margin-bottom: 4px; display: block; }
+        .core-row { display:flex; gap:6px; justify-content:center; margin-top:6px; }
+        .core-slot { width: 10px; height: 10px; border-radius: 50%; background: #222; box-shadow: inset 0 0 4px rgba(0,0,0,0.6); }
+        .core-slot.filled-p { background: #ffee55; box-shadow: 0 0 8px #ffee55; }
+        .core-slot.filled-e { background: #ff8855; box-shadow: 0 0 8px #ff8855; }
+        .msg { position: absolute; top: 40%; width: 100%; text-align: center; color: rgba(255,255,255,0.7); font-size: 18px; font-weight: bold; text-shadow: 0 2px 5px black; pointer-events: none; }
+        
+        #victory-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 30000; flex-direction: column; justify-content: center; align-items: center; }
+        #win-msg { font-size: 40px; color: #ffdd00; font-weight: 900; margin-bottom: 30px; text-shadow: 0 0 20px #ffaa00; }
+        .retry-btn { padding: 15px 50px; font-size: 18px; color: white; background: transparent; border: 2px solid white; border-radius: 40px; cursor: pointer; pointer-events: auto; }
+        #portrait-warning { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #111; z-index: 40000; flex-direction: column; justify-content: center; align-items: center; color: white; font-size: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+    <button id="fsBtn">全画面</button>
+    <div id="setup-screen">
+        <div class="setup-left">
+            <div class="tab-container">
+                <div id="tab-player" class="tab-btn active-p" onclick="selectTab('player')">👤 PLAYER</div>
+                <div id="tab-cpu" class="tab-btn" onclick="selectTab('cpu')">🤖 CPU</div>
+            </div>
+            <div><div class="cat-title" style="border-color:#fff; color:#fff;">COLOR</div>
+                <div class="color-row">
+                    <div class="c-opt selected" style="background:#00aaff;" onclick="selectColor(0, this)"></div>
+                    <div class="c-opt" style="background:#ffaa00;" onclick="selectColor(2, this)"></div>
+                    <div class="c-opt" style="background:#00ff88;" onclick="selectColor(3, this)"></div>
+                    <div class="c-opt" style="background:#cc00ff;" onclick="selectColor(4, this)"></div>
+                    <div class="c-opt" style="background:#ff4444;" onclick="selectColor(1, this)"></div>
+                </div></div>
+            <div><div class="cat-title cat-equip">🔰 装備</div><div class="gear-grid" id="grid-type-1"></div></div>
+            <div><div class="cat-title cat-tech">💠 技</div><div class="gear-grid" id="grid-type-2"></div></div>
+            <div><div class="cat-title cat-special">🔥 必殺</div><div class="gear-grid" id="grid-type-3"></div></div>
+        </div>
+        <div class="setup-right">
+            <h1>SPHERE<br>BATTLE</h1>
+            <div id="mode-btn" class="mode-btn" onclick="toggleMode()">MODE: PLAYER vs CPU</div>
+            <button id="start-btn">BATTLE<br>START</button>
+            <div style="position:absolute;top:10px;right:10px;color:#444;font-size:10px;">Ver 10</div>
+        </div>
+    </div>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div class="move-hint" id="p-stick">MOVE</div>
+        <div id="ui">
+                        <div class="hud-container">
+                            <div class="hud-box">
+                                <span class="label" id="p-label">PLAYER</span>
+                                <div class="bar-frame"><div id="p-hp" class="bar-fill"></div></div>
+                                <div class="core-row p-core"><span class="core-slot" id="p-core-1"></span><span class="core-slot" id="p-core-2"></span><span class="core-slot" id="p-core-3"></span></div>
+                            </div>
+                            <div class="hud-box">
+                                <span class="label" id="e-label">CPU</span>
+                                <div class="bar-frame"><div id="e-hp" class="bar-fill"></div></div>
+                                <div class="core-row e-core"><span class="core-slot" id="e-core-1"></span><span class="core-slot" id="e-core-2"></span><span class="core-slot" id="e-core-3"></span></div>
+                            </div>
+                        </div>
+            <div class="msg" id="msg"></div>
+        </div>
+    </div>
+    <div id="victory-screen"><div id="win-msg">YOU WIN!</div><button id="retry-btn" class="retry-btn">SETUP & RETRY</button></div>
+    <div id="portrait-warning">Rotate Device<br>横画面にしてください</div>
+
+<script src="gears.js"></script>
+<script src="classes.js"></script>
+<script>
+
+let playerConfig = { color: 0, gears: [] };
+let cpuConfig = { color: 1, gears: [] };
+let currentTab = 'player';
+let battleMode = 'PvE'; 
+
+let game = { isRunning: false, isOver: false, player: null, enemy: null, particles: [], projectiles: [], skillTexts: [], clones: [], shake: 0, camera: {x:0, y:0, scale:1}, timeScale: 1.0, hitStop: 0, thunderbolts: [], cores: [], coreSpawnTimer: 0 };
+let input = { left: {active:false}, right: {active:false, sx:0, sy:0, cx:0, cy:0, spinAmount:0, lastAngle:0, startTime:0, ultimateReady:false} };
+let animationId = null;
+let drawScale = 1;
+let BTN = { x:0, y:0, r:70 };
+let audioCtx = null;
+
+const CONFIG = { worldSize: 1800, friction: 0.97, moveSpeed: 0.35, maxChargeTime: 1500, ultimateChargeTime: 2500, maxChargePower: 28, minChargePower: 8, rebound: 0.7, damageThreshold: 6, slideThreshold: 25 };
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const msgElem = document.getElementById('msg');
+// 参照をキャッシュして毎フレームのDOMルックアップを削減
+const domRefs = {
+    pHp: document.getElementById('p-hp'),
+    eHp: document.getElementById('e-hp'),
+    pCores: [
+        document.getElementById('p-core-1'),
+        document.getElementById('p-core-2'),
+        document.getElementById('p-core-3'),
+    ],
+    eCores: [
+        document.getElementById('e-core-1'),
+        document.getElementById('e-core-2'),
+        document.getElementById('e-core-3'),
+    ],
+};
+
+// --- Setup Logic ---
+function switchSetupTarget(target) {
+    currentTab = target;
+    document.getElementById('tab-player').className = target==='player' ? 'tab-btn active-p' : 'tab-btn';
+    document.getElementById('tab-cpu').className = target==='cpu' ? 'tab-btn active-e' : 'tab-btn';
+    updateSetupUI();
+}
+function selectTab(t){ switchSetupTarget(t); }
+
+function toggleMode() {
+    const btn = document.getElementById('mode-btn');
+    if (battleMode === 'PvE') { battleMode = 'PvD'; btn.innerHTML = "MODE: PRACTICE (DUMMY)"; btn.className = "mode-btn dummy-mode"; }
+    else if (battleMode === 'PvD') { battleMode = 'EvE'; btn.innerHTML = "MODE: CPU vs CPU"; btn.className = "mode-btn cpu-mode"; }
+    else { battleMode = 'PvE'; btn.innerHTML = "MODE: PLAYER vs CPU"; btn.className = "mode-btn"; }
+}
+
+function updateSetupUI() {
+    const targetConfig = (currentTab === 'player') ? playerConfig : cpuConfig;
+    document.querySelectorAll('.c-opt').forEach((el, idx) => { el.className = 'c-opt' + (targetConfig.color === idx ? ' selected' : ''); });
+    document.querySelectorAll('.gear-card').forEach(div => {
+        const id = div.getAttribute('data-id');
+        if (targetConfig.gears.includes(id)) div.classList.add('selected'); else div.classList.remove('selected');
+    });
+    document.getElementById('start-btn').innerHTML = `BATTLE START`;
+}
+function selectColor(idx, el) { (currentTab==='player'?playerConfig:cpuConfig).color = idx; updateSetupUI(); }
+
+function initSetup() {
+    [1,2,3].forEach(t => document.getElementById(`grid-type-${t}`).innerHTML = '');
+    GEAR_DATA.forEach(g => {
+        const div = document.createElement('div');
+        div.className = `gear-card type-${g.type}`;
+        div.setAttribute('data-id', g.id);
+        div.innerHTML = `<span class="g-name">${g.name}</span><span class="g-desc">${g.desc}</span>`;
+        
+        const toggle = (e) => {
+            e.preventDefault();
+            const conf = (currentTab === 'player') ? playerConfig : cpuConfig;
+            const existing = conf.gears.find(id => { const gear = GEAR_DATA.find(d => d.id === id); return gear && gear.type === g.type; });
+            if (conf.gears.includes(g.id)) { conf.gears = conf.gears.filter(id => id !== g.id); } 
+            else { if (existing) conf.gears = conf.gears.filter(id => id !== existing); conf.gears.push(g.id); }
+            updateSetupUI();
+        };
+        div.addEventListener('click', toggle); div.addEventListener('touchend', toggle);
+        document.getElementById(`grid-type-${g.type}`).appendChild(div);
+    });
+    updateSetupUI();
+}
+
+const startGame = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if(AC) { audioCtx = new AC(); } }
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    const de = document.documentElement; if(de.requestFullscreen) de.requestFullscreen().catch(()=>{});
+    if(screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{});
+    
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('game-container').style.display = 'block';
+    document.getElementById('victory-screen').style.display = 'none';
+    
+    document.getElementById('p-label').textContent = (battleMode==='EvE') ? 'CPU 1' : 'PLAYER';
+    document.getElementById('e-label').textContent = (battleMode==='EvE') ? 'CPU 2' : (battleMode==='PvD' ? 'DUMMY' : 'CPU');
+
+    resize();
+    if(animationId) cancelAnimationFrame(animationId);
+    
+    resetGame();
+    game.isRunning = true; 
+    game.isOver = false; 
+    loop();
+};
+document.getElementById('start-btn').addEventListener('click', startGame); document.getElementById('start-btn').addEventListener('touchend', startGame);
+document.getElementById('fsBtn').addEventListener('click', ()=>{ const de=document.documentElement; if(de.requestFullscreen) de.requestFullscreen().catch(()=>{}); });
+function goSetup(e) {
+    e.preventDefault(); e.stopPropagation();
+    if(animationId) cancelAnimationFrame(animationId);
+    game.isRunning = false;
+    document.getElementById('victory-screen').style.display='none';
+    document.getElementById('game-container').style.display='none';
+    document.getElementById('setup-screen').style.display='flex';
+}
+document.getElementById('retry-btn').addEventListener('click', goSetup); document.getElementById('retry-btn').addEventListener('touchend', goSetup);
+
+// --- Input Handling ---
+function init() { 
+    initSetup(); 
+    window.addEventListener('resize', resize);
+    window.addEventListener('touchstart', handleStart, {passive: false}); 
+    window.addEventListener('touchmove', handleMove, {passive: false}); 
+    window.addEventListener('touchend', handleEnd, {passive: false});
+    window.addEventListener('mousedown', handleStart, {passive: false});
+    window.addEventListener('mousemove', handleMove, {passive: false});
+    window.addEventListener('mouseup', handleEnd, {passive: false});
+}
+
+function handleStart(e) { 
+    if(!game.isRunning || battleMode === 'EvE') return; 
+    if(e.target.tagName==='BUTTON'||e.target.closest('#setup-screen')) return; 
+    e.preventDefault(); 
+    const touches = e.changedTouches ? e.changedTouches : [e];
+    for(let t of touches){ 
+        const sx=t.clientX, sy=t.clientY; 
+        const id = t.identifier !== undefined ? t.identifier : 'mouse';
+        if(sx > canvas.width * 0.4 && !input.right.active){ BTN.x=sx; BTN.y=sy; input.right={id:id, sx:sx, sy:sy, cx:sx, cy:sy, active:true, startTime:Date.now(), lastAngle:0, spinAmount:0, ultimateReady:false}; } 
+        else if(!input.left.active && sx < canvas.width * 0.4){ input.left={id:id, sx:sx, sy:sy, cx:sx, cy:sy, active:true}; } 
+    } 
+}
+function handleMove(e) { 
+    if(!game.isRunning || battleMode === 'EvE') return; 
+    e.preventDefault(); 
+    const touches = e.changedTouches ? e.changedTouches : [e];
+    for(let t of touches){ 
+        const id = t.identifier !== undefined ? t.identifier : 'mouse';
+        if(input.left.active && id===input.left.id){ input.left.cx=t.clientX; input.left.cy=t.clientY; } 
+        if(input.right.active && id===input.right.id){ 
+            input.right.cx=t.clientX; input.right.cy=t.clientY; 
+            const dx=t.clientX-BTN.x, dy=t.clientY-BTN.y, ca=Math.atan2(dy,dx); 
+            if(input.right.lastAngle===0&&(dx!==0||dy!==0)) input.right.lastAngle=ca; 
+            let d=ca-input.right.lastAngle; if(d>3.14)d-=6.28; if(d<-3.14)d+=6.28; 
+            input.right.spinAmount+=d; input.right.lastAngle=ca; 
+        } 
+    } 
+}
+function handleEnd(e) { 
+    if(!game.isRunning || battleMode === 'EvE') return; 
+    e.preventDefault(); 
+    const touches = e.changedTouches ? e.changedTouches : [e];
+    for(let t of touches){ 
+        const id = t.identifier !== undefined ? t.identifier : 'mouse';
+        if(input.left.active && id===input.left.id) input.left.active=false; 
+        if(input.right.active && id===input.right.id){ 
+            const tapTime = Date.now() - input.right.startTime;
+            const dx = input.right.cx - input.right.sx, dy = input.right.cy - input.right.sy;
+            const dragDist = Math.sqrt(dx*dx + dy*dy);
+            // 発射後の短タップによる必殺変化
+            if(game.player && game.player.st && game.player.st.postUltWindow > 0 && tapTime < 250 && dragDist < CONFIG.slideThreshold) {
+                applyUltimateVariant(game.player);
+            } else {
+                processShot();
+            }
+            input.right.active=false; 
+        } 
+    } 
+}
+
+function resetGame() {
+    game.player = new Sphere(-300, 0, playerConfig.color, true, playerConfig.gears, 0); 
+    game.enemy = new Sphere(300, 0, cpuConfig.color, false, cpuConfig.gears, 1);
+    game.particles = []; game.projectiles = []; game.skillTexts = []; game.clones = []; game.thunderbolts = []; game.cores = []; game.coreSpawnTimer = 0;
+    game.shake = 0; game.camera = {x:0, y:0, scale:1}; game.timeScale = 1.0; game.hitStop = 0; msgElem.textContent = "";
+    input.left.active = false; input.right.active = false;
+    if (canvas.width === 0) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    drawScale = Math.max(canvas.height / 720, 0.1);
+    BTN.x = canvas.width - 120; BTN.y = canvas.height - 120;
+}
+function resize() {
+    const w = window.innerWidth; const h = window.innerHeight;
+    document.getElementById('portrait-warning').style.display = (h > w) ? 'flex' : 'none';
+    canvas.width = w; canvas.height = h; drawScale = Math.max(h / 720, 0.1);
+    if(game.isRunning) { BTN.x = w - 120; BTN.y = h - 120; }
+}
+
+function playSound(type, vol=1.0) { if(!audioCtx) return; const t=audioCtx.currentTime; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); if(type==='hit'){ o.frequency.setValueAtTime(1000,t); o.frequency.exponentialRampToValueAtTime(100,t+0.2); } else if(type==='fire'){ o.type='sawtooth'; o.frequency.setValueAtTime(100,t); o.frequency.exponentialRampToValueAtTime(500,t+0.3); } else if(type==='wave'){ o.type='sine'; o.frequency.setValueAtTime(100,t); o.frequency.exponentialRampToValueAtTime(50,t+0.5); } else if(type==='wind'){ o.type='triangle'; o.frequency.setValueAtTime(300,t); o.frequency.linearRampToValueAtTime(50,t+0.5); g.gain.linearRampToValueAtTime(vol, t+0.1); } else{ o.type='sawtooth'; o.frequency.setValueAtTime(200,t); o.frequency.exponentialRampToValueAtTime(50,t+0.5); } g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.3); o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+0.5); }
+// サンダーボルト生成（円が重ならないように配置）
+function spawnThunderbolts(owner, count=5, startDelay=30, step=20) {
+    const radius = 120; // ThunderboltStrikeの攻撃半径（拡大版と一致させる）
+    const minDist = radius * 2 + 10; // 少し余白を持たせて重なり防止
+    const existing = game.thunderbolts.filter(tb => tb.owner === owner && tb.state !== 2);
+
+    for(let i=0; i<count; i++) {
+        let rx = 0, ry = 0; let ok = false;
+        for(let t=0; t<30; t++) {
+            rx = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+            ry = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+            let clash = false;
+            for(const tb of existing) {
+                const dist = Math.sqrt((tb.x - rx)**2 + (tb.y - ry)**2);
+                if(dist < minDist) { clash = true; break; }
+            }
+            if(!clash) { ok = true; break; }
+        }
+        if(!ok) {
+            rx = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+            ry = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+        }
+        const delay = startDelay + i * step;
+        const tb = new ThunderboltStrike(rx, ry, owner, delay);
+        existing.push(tb);
+        game.thunderbolts.push(tb);
+    }
+}
+function applyUltimateVariant(p){
+    if(!p || !p.st || !p.st.lastUltimate) return;
+    // 必殺コアが無ければ変化不可
+    if(!p.st.ultCores || p.st.ultCores <= 0){ spawnSkillText('NO CORE', p.x, p.y-60, '#ff6666'); return; }
+    if(p.st.lastUltimate === 'black_hole'){
+        const pr = game.projectiles.find(pr => pr.type==='black_hole' && pr.owner===p);
+        if(pr){ 
+            pr.variant = 'giant'; 
+            pr.size *= 1.5; 
+            spawnSkillText('GIANT', p.x, p.y-60, '#ccaaff');
+            // 派手な拡大演出
+            game.shake = 15;
+            playSound('hit', 1.0);
+            // 紫の爆発エフェクト（軽量化）
+            for(let i=0; i<36; i++) {
+                const angle = (Math.PI * 2 / 36) * i;
+                const speed = 12 + Math.random() * 8;
+                game.particles.push(new Particle(
+                    pr.x, pr.y, 
+                    Math.cos(angle) * speed, 
+                    Math.sin(angle) * speed, 
+                    1.2, 
+                    i % 2 === 0 ? 'purple' : '#ccaaff'
+                ));
+            }
+            // 内側から外側への波動（回数・粒子数を軽減）
+            for(let r=0; r<2; r++) {
+                setTimeout(() => {
+                    for(let i=0; i<14; i++) {
+                        const angle = (Math.PI * 2 / 14) * i;
+                        const dist = pr.size * 0.75 + r * 28;
+                        game.particles.push(new Particle(
+                            pr.x + Math.cos(angle) * dist, 
+                            pr.y + Math.sin(angle) * dist, 
+                            Math.cos(angle) * 7, 
+                            Math.sin(angle) * 7, 
+                            0.75, 
+                            'rgba(180,100,255,0.8)'
+                        ));
+                    }
+                }, r * 100);
+            }
+        }
+    } else if(p.st.lastUltimate === 'tornado'){
+        const pr = game.projectiles.find(pr => pr.type==='tornado' && pr.owner===p);
+        if(pr){ pr.variant = 'homing'; pr.hasHit = false; spawnSkillText('HOMING', p.x, p.y-60, '#ffaa00'); }
+    } else if(p.st.lastUltimate === 'thunderbolt'){
+        // 追加で5発のサンダーを生成（重ならないように配置）
+        spawnThunderbolts(p, 5, 30, 20);
+        spawnSkillText('DOUBLE', p.x, p.y-60, '#ffff00');
+    }
+    // 1コア消費
+    p.st.ultCores = Math.max(0, (p.st.ultCores||0) - 1);
+    p.st.ultVariant = p.st.lastUltimate; p.st.postUltWindow = 0;
+}
+function createPt(x, y, c, n) { for(let i=0; i<n; i++) { game.particles.push(new Particle(x, y, (Math.random()-0.5)*15, (Math.random()-0.5)*15, 1.0, c)); } }
+function createWave(x, y, color) { for(let i=0; i<20; i++) { const ang = (Math.PI*2 / 20) * i; game.particles.push(new Particle(x, y, Math.cos(ang)*12, Math.sin(ang)*12, 1.5, color)); } }
+function spawnSkillText(text, x, y, color) { game.skillTexts.push({t:text, x:x, y:y, life:40, maxLife:40, c:color}); }
+function getShootAngle(p, ex, ey, isAuto, spin, isCurve) { if (isAuto && isCurve) { const dx = ex - p.x; const dy = ey - p.y; const dist = Math.sqrt(dx*dx + dy*dy); const directAng = Math.atan2(dy, dx); const curveDir = (spin > 0) ? 1 : -1; return directAng + (-curveDir * (dist * 0.0012)); } else if (isAuto) { return Math.atan2(ey - p.y, ex - p.x); } return null; }
+function resolvePhys(e1, e2) {
+    const dx = e2.x - e1.x, dy = e2.y - e1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < e1.r + e2.r) {
+        const angle = Math.atan2(dy, dx);
+        const overlap = (e1.r + e2.r - dist) / 2;
+        e1.x -= Math.cos(angle) * overlap; e1.y -= Math.sin(angle) * overlap;
+        e2.x += Math.cos(angle) * overlap; e2.y += Math.sin(angle) * overlap;
+        const v1x = e1.vx, v1y = e1.vy, v2x = e2.vx, v2y = e2.vy;
+        const nx = Math.cos(angle), ny = Math.sin(angle);
+        const tx = -ny, ty = nx;
+        const v1n = v1x * nx + v1y * ny, v1t = v1x * tx + v1y * ty;
+        const v2n = v2x * nx + v2y * ny, v2t = v2x * tx + v2y * ty;
+        const m1 = e1.mass || 40, m2 = e2.mass || 40;
+        const v1n_next = (v1n * (m1 - m2) + 2 * m2 * v2n) / (m1 + m2);
+        const v2n_next = (v2n * (m2 - m1) + 2 * m1 * v1n) / (m1 + m2);
+        e1.vx = (v1n_next * nx + v1t * tx) * 0.8; 
+        e1.vy = (v1n_next * ny + v1t * ty) * 0.8;
+        e2.vx = (v2n_next * nx + v2t * tx) * 0.8;
+        e2.vy = (v2n_next * ny + v2t * ty) * 0.8;
+        return Math.sqrt((v1x-v2x)**2 + (v1y-v2y)**2); 
+    }
+    return 0;
+}
+function getTarget(attacker, opponent) {
+    if(opponent.st.isStealth) return null;
+    let candidates = [opponent];
+    candidates = candidates.concat(game.clones.filter(c => c.owner === opponent));
+    let nearest = null; let minD = Infinity;
+    for(let t of candidates) {
+        let d = (t.x-attacker.x)**2 + (t.y-attacker.y)**2;
+        if(d < minD) { minD = d; nearest = t; }
+    }
+    return nearest;
+}
+
+// rotate3D関数とgenerateCracks関数はclasses.jsで定義
+function rotate3D(x, y, z, ux, uy, uz, angle) { const cos = Math.cos(angle); const sin = Math.sin(angle); const dot = x*ux + y*uy + z*uz; return { x: x*cos + (uy*z - uz*y)*sin + ux*dot*(1-cos), y: y*cos + (uz*x - ux*z)*sin + uy*dot*(1-cos), z: z*cos + (ux*y - uy*x)*sin + uz*dot*(1-cos) }; }
+function generateCracks(cnt, rad) { let l=[]; for(let i=0;i<cnt;i++){ let th=Math.random()*6.28, ph=Math.acos(2*Math.random()-1), pts=[], st=5+Math.random()*5; for(let j=0;j<st;j++){ pts.push({x:rad*Math.sin(ph)*Math.cos(th), y:rad*Math.sin(ph)*Math.sin(th), z:rad*Math.cos(ph)}); th+=(Math.random()-.5); ph+=(Math.random()-.5); } l.push({p:pts, tr:1.0-(i/cnt)}); } return l; }
+
+function updateAI(me, target) {
+    if (battleMode === 'PvD') return; 
+    if (me.st.stun > 0 || me.st.stop > 0) return;
+    if (!me.ai) me.ai = { state: 'move', timer: 0 };
+    me.aimAngle = null; me.chargeVal = 0;
+    
+    const realTarget = getTarget(me, target);
+    if (!realTarget) {
+        me.vx *= 0.95; me.vy *= 0.95;
+        if (Math.random() < 0.05) {
+            const rAng = Math.random() * 6.28;
+            me.vx += Math.cos(rAng) * 0.5; me.vy += Math.sin(rAng) * 0.5;
+        }
+        return;
+    }
+
+    const dist = Math.sqrt((realTarget.x - me.x)**2 + (realTarget.y - me.y)**2);
+    
+    if (me.ai.state === 'move') {
+        const ang = Math.atan2(realTarget.y - me.y, realTarget.x - me.x);
+        me.vx += Math.cos(ang) * 0.2; me.vy += Math.sin(ang) * 0.2;
+        if (dist < 400 || (Math.random() < 0.02 && dist < 600)) { me.ai.state = 'charge'; me.ai.timer = 0; me.vx *= 0.5; me.vy *= 0.5; }
+    } else if (me.ai.state === 'charge') {
+        me.vx *= 0.8; me.vy *= 0.8; me.ai.timer++;
+        let aim = Math.atan2(realTarget.y - me.y, realTarget.x - me.x);
+        aim += Math.atan2(realTarget.vy, realTarget.vx) * 0.1;
+        me.aimAngle = aim; me.chargeVal = Math.min(me.ai.timer / 40, 1.0);
+        const maxCharge = (me.has('tornado') || me.has('black_hole')) ? 100 : (30 + Math.random()*20);
+        if (me.ai.timer > maxCharge) {
+            let shotAng = aim;
+            let pow = 25 + Math.random() * 10; if (me.has('charge')) pow *= 1.5;
+            if (me.has('mirage') && Math.random() < 0.5) { game.clones.push(new Clone(me.x, me.y, me, shotAng)); spawnSkillText("DECOY", me.x, me.y-60, "white"); }
+            else if (me.has('tornado') && Math.random() < 0.4) { game.projectiles.push(new TornadoShot(me.x, me.y, shotAng, me)); spawnSkillText("TORNADO", me.x, me.y-60, "#aaffff"); }
+            else if (me.has('black_hole') && Math.random() < 0.4) { game.projectiles.push(new Projectile(me.x, me.y, shotAng, me, 'black_hole')); spawnSkillText("GRAVITY", me.x, me.y-60, "purple"); }
+            else if (me.has('fireball') && Math.random() < 0.4) { me.st.nFire = true; pow *= 1.1; spawnSkillText("FIRE", me.x, me.y-60, "orange"); me.vx += Math.cos(shotAng)*pow; me.vy += Math.sin(shotAng)*pow; }
+            else if (me.has('curve') && Math.random() < 0.5) { me.st.curve = (Math.random()>0.5 ? 0.08 : -0.08); shotAng += (me.st.curve > 0 ? -0.5 : 0.5); spawnSkillText("CURVE", me.x, me.y-60, "cyan"); me.vx += Math.cos(shotAng)*pow; me.vy += Math.sin(shotAng)*pow; }
+            else { me.vx += Math.cos(shotAng)*pow; me.vy += Math.sin(shotAng)*pow; }
+            me.ai.state = 'cooldown'; me.ai.timer = 40 + Math.random() * 40;
+            me.aimAngle = null; me.chargeVal = 0;
+        }
+    } else if (me.ai.state === 'cooldown') { me.ai.timer--; if (me.ai.timer <= 0) me.ai.state = 'move'; }
+}
+
+function processShot() {
+    game.player.st.wbst = false; const p=game.player;
+    if (p.st.stun>0 || p.throwSt.active) return;
+    
+    // ▼ 更新: 発射時にステルス解除
+    if (p.st.isStealth) {
+        p.st.isStealth = false; p.cooldowns.type2 = 300; spawnSkillText("REVEAL", p.x, p.y-60, "gray");
+    }
+    // ▲
+
+    const spin = input.right.spinAmount*57.3;
+    const chargeTime = Date.now() - input.right.startTime;
+    const ratio = Math.min(chargeTime / CONFIG.maxChargeTime, 1.0);
+    const hasUltimate = p.has('tornado') || p.has('black_hole') || p.has('thunderbolt');
+    // クールダウン中または既に必殺プロジェクタイルが存在する場合はチャージ不可
+    const hasProjectileActive = game.projectiles.some(pr => (pr.type === 'black_hole' || pr.type === 'tornado') && pr.owner === p);
+    const canChargeUltimate = hasUltimate && p.cooldowns.type3 <= 0 && !hasProjectileActive;
+    const ultimateRatio = canChargeUltimate ? Math.min(Math.max((chargeTime - CONFIG.maxChargeTime) / (CONFIG.ultimateChargeTime - CONFIG.maxChargeTime), 0), 1.0) : 0;
+    
+    // 必殺チャージ完了検出
+    if (canChargeUltimate && ultimateRatio >= 1.0 && !input.right.ultimateReady) {
+        input.right.ultimateReady = true;
+        game.shake = 20;
+        game.timeScale = 0.3;
+        setTimeout(() => { game.timeScale = 1.0; }, 300);
+        playSound('hit', 1.5);
+        // メッセージ表示
+        msgElem.textContent = "";
+        msgElem.style.color = "#ffaa00";
+        msgElem.style.textShadow = "0 0 30px #ffaa00";
+        msgElem.style.fontSize = "32px";
+        let particleColor = '#ffaa00'; // tornado default
+        if (p.has('black_hole')) particleColor = '#aa00ff';
+        if (p.has('thunderbolt')) particleColor = 'yellow';
+        for(let i=0; i<50; i++) {
+            const angle = (Math.PI * 2 / 50) * i;
+            game.particles.push(new Particle(p.x, p.y, Math.cos(angle)*25, Math.sin(angle)*25, 1.5, particleColor));
+        }
+        // チャージ完了後の持続エフェクト（サンダーボルト専用帯電）
+        if (p.has('thunderbolt')) {
+            for(let j=0; j<10; j++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = p.r + Math.random() * 20;
+                game.particles.push(new Particle(
+                    p.x + Math.cos(angle) * dist,
+                    p.y + Math.sin(angle) * dist,
+                    (Math.random() - 0.5) * 3,
+                    (Math.random() - 0.5) * 3,
+                    0.5,
+                    'yellow'
+                ));
+            }
+        }
+    }
+    // 完了状態が保たれている間、メッセージを維持のみ
+    else if (hasUltimate && input.right.ultimateReady && input.right.active) {
+        msgElem.textContent = "";
+    }
+    
+    const dist = Math.sqrt((input.right.cx-BTN.x)**2 + (input.right.cy-BTN.y)**2);
+    let ang = Math.atan2(input.right.cy-BTN.y, input.right.cx-BTN.x);
+    const isAuto = dist < CONFIG.slideThreshold;
+    if(isAuto) {
+        const target = getTarget(p, game.enemy);
+        if(target) ang = Math.atan2(target.y-p.y, target.x-p.x);
+    }
+
+    if (p.has('mirage') && Math.abs(spin) > 360 && p.cooldowns.type2 <= 0) {
+        p.cooldowns.type2 = 300; 
+        game.clones.push(new Clone(p.x, p.y, p, ang)); 
+        spawnSkillText("DECOY", p.x, p.y-60, "white");
+        playSound('wave', 0.8);
+        return; 
+    }
+
+    if (input.right.ultimateReady && (p.has('tornado') || p.has('black_hole') || p.has('thunderbolt'))) {
+        input.right.ultimateReady = false;
+        msgElem.textContent = "";
+        msgElem.style.textShadow = "0 2px 5px black";
+        msgElem.style.color = "rgba(255,255,255,0.7)";
+        msgElem.style.fontSize = "18px";
+        game.shake = 15;
+        
+        if (p.has('tornado')) {
+            createWave(p.x, p.y, 'rgba(255, 150, 0, 0.8)');
+            for(let i=0; i<30; i++) {
+                const angle = (Math.PI * 2 / 30) * i;
+                game.particles.push(new Particle(p.x, p.y, Math.cos(angle)*20, Math.sin(angle)*20, 1.2, 'orange'));
+            }
+            spawnSkillText("⚡ULTIMATE⚡", p.x, p.y-80, "#ffaa00"); 
+            spawnSkillText("TORNADO", p.x, p.y-60, "#aaffff"); 
+            playSound('wind',1.0); 
+            game.projectiles.push(new TornadoShot(p.x, p.y, ang, p)); 
+            p.st.nTornado=false; 
+            p.st.postUltWindow = 120; p.st.lastUltimate = 'tornado'; p.st.ultVariant = null;
+        } else if (p.has('black_hole')) {
+            createWave(p.x, p.y, 'rgba(100, 0, 200, 0.8)');
+            for(let i=0; i<30; i++) {
+                const angle = (Math.PI * 2 / 30) * i;
+                game.particles.push(new Particle(p.x, p.y, Math.cos(angle)*20, Math.sin(angle)*20, 1.2, 'purple'));
+            }
+            spawnSkillText("⚡ULTIMATE⚡", p.x, p.y-80, "#aa00ff"); 
+            spawnSkillText("GRAVITY", p.x, p.y-60, "#ccaaff"); 
+            playSound('wind',1.0); 
+            game.projectiles.push(new Projectile(p.x, p.y, ang, p, 'black_hole'));
+            p.st.postUltWindow = 120; p.st.lastUltimate = 'black_hole'; p.st.ultVariant = null;
+        } else if (p.has('thunderbolt')) {
+            createWave(p.x, p.y, 'rgba(255, 255, 0, 0.8)');
+            for(let i=0; i<50; i++) {
+                const angle = (Math.PI * 2 / 50) * i;
+                game.particles.push(new Particle(p.x, p.y, Math.cos(angle)*30, Math.sin(angle)*30, 1.5, 'yellow'));
+            }
+            spawnSkillText("⚡ULTIMATE⚡", p.x, p.y-80, "#ffff00"); 
+            spawnSkillText("THUNDERBOLT", p.x, p.y-60, "#ffff99"); 
+            playSound('hit',1.2); 
+            
+            p.cooldowns.type3 = 300; // 5秒クールダウン
+            
+            // 重ならないように5発生成
+            spawnThunderbolts(p, 5, 30, 20);
+            p.st.postUltWindow = 120; p.st.lastUltimate = 'thunderbolt'; p.st.ultVariant = null;
+        }
+        return;
+    }
+
+    if (p.has('stealth') && p.st.stealth > 120) { }
+    if (p.has('magnet') && spin < -200) { spawnSkillText("MAGNET", p.x, p.y-60, "gray"); game.projectiles.push(new Projectile(p.x, p.y, ang, p, 'magnet')); return; }
+    
+    if (p.has('spider_web') && Math.abs(spin) > 200 && ratio < 0.5) { spawnSkillText("SPIDER", p.x, p.y-60, "white"); game.projectiles.push(new Projectile(p.x, p.y, ang, p, 'spider')); return; }
+
+    const targets = [game.enemy, ...game.clones]; 
+    let nearest = null, minDist = 120;
+    for(let t of targets) {
+        // ▼ 追加: ターゲットが自分のデコイ(所有者が自分)なら無視してスキップ
+        if (t.owner === p) continue; 
+        
+        const d = Math.sqrt((t.x - p.x)**2 + (t.y - p.y)**2);
+        if(d < minDist) { nearest = t; minDist = d; }
+    }
+
+    if (nearest) {
+        p.throwSt.active=true; p.throwSt.target=nearest; p.throwSt.t=0; p.throwSt.dir=(Math.random()>0.5)?1:-1; p.throwSt.startAng=Math.atan2(nearest.y-p.y, nearest.x-p.x);
+        spawnSkillText("THROW", p.x, p.y-60, "white"); return; 
+    }
+
+    if (p.has('brake')) {
+        const currentDir = Math.atan2(p.vy, p.vx);
+        let diff = Math.abs(currentDir - ang); if (diff > Math.PI) diff = 2*Math.PI - diff;
+        if (diff > Math.PI / 2 && ratio < 0.8) {
+            const speed = Math.sqrt(p.vx**2 + p.vy**2);
+            p.vx = Math.cos(ang) * Math.max(speed, 15) * 1.5; p.vy = Math.sin(ang) * Math.max(speed, 15) * 1.5;
+            createPt(p.x, p.y, 'gray', 15); spawnSkillText("KICKBACK", p.x, p.y-60, "white"); return;
+        }
+    }
+
+    const useCurve = p.has('curve') && Math.abs(spin) > 200;
+    const useFire = p.has('fireball') && Math.abs(spin) > 600;
+    if (isAuto && useCurve) ang = getShootAngle(p, game.enemy.x, game.enemy.y, true, input.right.spinAmount, true);
+
+    if (useCurve || useFire) {
+        let msg = "", pow = 35;
+        if (useCurve) { msg += "CURVE"; p.st.curve = (input.right.spinAmount > 0) ? 0.08 : -0.08; }
+        if (useFire) { msg = "FIRE " + msg; p.st.nFire = true; pow *= 1.1; }
+        spawnSkillText(msg, p.x, p.y-60, useFire?"orange":"cyan"); playSound(useFire?'fire':'hit', 0.5);
+        if(p.st.atk){ pow*=1.25; p.st.atk=false; }
+        p.vx += Math.cos(ang)*pow; p.vy += Math.sin(ang)*pow; return;
+    }
+
+    if (ratio < 0.15) {
+        if (p.has('mirage') && game.clones.length > 0) {
+            let targetClone = null;
+            for(let i=game.clones.length-1; i>=0; i--) {
+                if(game.clones[i].owner === p) { targetClone = game.clones[i]; break; }
+            }
+            if (targetClone && targetClone.warpCount > 0) {
+                const tempX = p.x; const tempY = p.y;
+                p.x = targetClone.x; p.y = targetClone.y;
+                targetClone.x = tempX; targetClone.y = tempY;
+                const tempVx = p.vx; const tempVy = p.vy;
+                p.vx = targetClone.vx; p.vy = targetClone.vy;
+                targetClone.vx = tempVx; targetClone.vy = tempVy;
+                targetClone.warpCount--;
+                playSound('wave', 1.5);
+                createWave(p.x, p.y, 'rgba(0, 255, 255, 0.5)'); 
+                createWave(targetClone.x, targetClone.y, 'rgba(0, 255, 255, 0.5)'); 
+                spawnSkillText("WARP", p.x, p.y-50, "rgba(0, 255, 255, 0.8)");
+                return;
+            }
+        }
+        return;
+    }
+    
+    let pow = CONFIG.minChargePower + (CONFIG.maxChargePower - CONFIG.minChargePower) * ratio;
+    if(p.st.atk){ pow*=1.25; p.st.atk=false; spawnSkillText("BOOST", p.x, p.y-60, "red"); }
+    p.vx+=Math.cos(ang)*pow; p.vy+=Math.sin(ang)*pow;
+}
+
+function update() {
+    game.timeScale = (game.player.st.stop > 0) ? 0.1 : 1.0;
+    if (game.hitStop > 0) { game.hitStop--; game.shake=30; return; }
+
+    if (game.player.throwSt.active) {
+        const t = game.player.throwSt; t.t += 0.08;
+        const target = t.target;
+        const currentAng = t.startAng + (Math.PI * 1.2 * t.dir * t.t);
+        target.x = game.player.x + Math.cos(currentAng) * 100; target.y = game.player.y + Math.sin(currentAng) * 100;
+        if (t.t >= 1.0) {
+            const throwDir = t.startAng + Math.PI; 
+            target.vx = Math.cos(throwDir) * 45; target.vy = Math.sin(throwDir) * 45;
+            if(target === game.enemy) {
+                let dmg = 100; if(game.enemy.has('sore_loser') && game.enemy.hp < 250) dmg *= 0.5;
+                game.enemy.hp -= dmg; checkWin();
+            }
+            t.active = false; createPt(target.x, target.y, 'cyan', 15); playSound('hit', 1.0);
+        }
+        return; 
+    }
+    const p = game.player;
+    if (p.st.stun <= 0 && input.left.active && !game.isOver && drawScale > 0) {
+        const dx=input.left.cx-input.left.sx, dy=input.left.cy-input.left.sy, d=Math.sqrt(dx*dx+dy*dy);
+        if(d>0){ 
+            let speedMod = p.has('heavy_metal') ? 0.6 : 1.0;
+            const s=Math.min(d/(60*drawScale),1); 
+            p.vx+=(dx/d)*CONFIG.moveSpeed*s*game.timeScale*speedMod; 
+            p.vy+=(dy/d)*CONFIG.moveSpeed*s*game.timeScale*speedMod; 
+        }
+    }
+    game.player.update(); if(!game.isOver) game.enemy.update();
+    for(let i=game.clones.length-1; i>=0; i--) {
+        const c = game.clones[i]; c.update();
+        if(c.life <= 0 || c.hitsLeft <= 0) { createPt(c.x, c.y, 'white', 10); game.clones.splice(i, 1); }
+    }
+    for(let i=game.particles.length-1;i>=0;i--){ const pt=game.particles[i]; pt.update(); if(pt.life<=0)game.particles.splice(i,1); }
+    for(let i=game.skillTexts.length-1;i>=0;i--){ const st=game.skillTexts[i]; st.life--; st.y-=1; if(st.life<=0)game.skillTexts.splice(i,1); }
+    // 必殺コアのスポーンと取得
+    game.coreSpawnTimer += 1;
+    if(game.coreSpawnTimer >= 600) { // 約10秒毎
+        game.coreSpawnTimer = 0;
+        if(game.cores.length < 1) {
+            const half = CONFIG.worldSize/2 - 60;
+            const cx = (Math.random()-0.5) * half * 1.6;
+            const cy = (Math.random()-0.5) * half * 1.6;
+            game.cores.push({x:cx, y:cy, r:20, pulse:0});
+        }
+    }
+    // 取得判定
+    const actors=[game.player, game.enemy];
+    for(let i=game.cores.length-1;i>=0;i--){ const core=game.cores[i]; core.pulse+=0.1;
+        for(let a of actors){ if(!a||!a.vis) continue; const d=Math.sqrt((core.x-a.x)**2+(core.y-a.y)**2); if(d < core.r + a.r){
+            a.st.ultCores = Math.min(3, (a.st.ultCores||0)+1);
+            spawnSkillText('CORE+', a.x, a.y-60, '#ffff66'); playSound('wave', 0.8);
+            for(let k=0;k<12;k++){ const ang=Math.random()*6.28, sp=4+Math.random()*3; game.particles.push(new Particle(core.x, core.y, Math.cos(ang)*sp, Math.sin(ang)*sp, 1.0, 'yellow')); }
+            game.cores.splice(i,1); break;
+        } }
+    }
+    for(let i=game.thunderbolts.length-1;i>=0;i--){ const tb=game.thunderbolts[i]; tb.update(); if(tb.state===2)game.thunderbolts.splice(i,1); }
+    for(let i=game.projectiles.length-1;i>=0;i--){ 
+        const pr=game.projectiles[i]; pr.update(); 
+        if(pr.life<=0) { 
+            if(pr.type==='cluster') { for(let k=0;k<6;k++) game.projectiles.push(new Projectile(pr.x,pr.y,k,pr.owner,'fireball')); } 
+            if(pr.type==='black_hole') { pr.owner.cooldowns.type3 = 300; } 
+            game.projectiles.splice(i,1); continue; 
+        }
+        const target = (pr.side === 0) ? game.enemy : game.player; 
+        const d = Math.sqrt((pr.x-target.x)**2 + (pr.y-target.y)**2);
+        if(d < pr.size + target.r) {
+            let dmg=20; 
+            if(pr.type==='mirage') dmg=0; 
+            else {
+                if(pr.type==='tornado'){
+                    dmg=2;target.st.stun=10;target.vx+=pr.vx*0.1;
+                    // 追尾竜巻が当たったら追尾解除
+                    if(pr.variant === 'homing') pr.hasHit = true;
+                } 
+                if(pr.type==='black_hole' && pr.bhState === 1){dmg=1;} // 固定後のみダメージ
+                if(pr.type==='black_hole' && pr.bhState === 0){dmg=0;} // 発射中はダメージなし
+                if(pr.type==='spider'){target.st.slowed=180;} 
+                if(pr.type==='fireball'){target.st.burn=600;}
+                if (target.has('ghost_body') && target.hp > target.maxHp*0.9 && target.st.ghostCD<=0) { target.st.ghostCD=600; spawnSkillText("GHOST!", target.x, target.y-60, "gray"); dmg=0; }
+                target.hp -= dmg; createPt(target.x, target.y, 'cyan', 5);
+                // ▼ 追加: 弾被弾時にステルス待機リセット
+                if(target.has('stealth')) target.st.stealthIdle = 0;
+                // ▲
+            }
+            if(pr.type!=='black_hole' && pr.type!=='tornado') game.projectiles.splice(i,1);
+            checkWin();
+        }
+    }
+    if(!game.isOver) {
+        const actors = [game.player, game.enemy];
+        for(let actor of actors) {
+            for(let clone of game.clones) {
+                if (clone.owner === actor) { resolvePhys(actor, clone); } 
+                else {
+                    const impact = resolvePhys(actor, clone);
+                    if (impact > CONFIG.damageThreshold) {
+                        game.shake = 5; playSound('hit', 0.5);
+                        actor.hp -= 30; spawnSkillText("HIT", actor.x, actor.y-50, "orange");
+                        clone.hitsLeft--; createPt(clone.x, clone.y, 'white', 5);
+                        // ▼ 追加: デコイ接触時にステルス待機リセット
+                        if(actor.has('stealth')) actor.st.stealthIdle = 0;
+                        // ▲
+                        checkWin();
+                    }
+                }
+            }
+        }
+        if(game.player.vis && game.enemy.vis) {
+            const dx=game.enemy.x-game.player.x, dy=game.enemy.y-game.player.y, dist=Math.sqrt(dx*dx+dy*dy);
+            if(dist < game.player.r + game.enemy.r) {
+                for(let t of game.player.iceTrail) { if(Math.sqrt((t.x-game.enemy.x)**2+(t.y-game.enemy.y)**2) < 40) game.enemy.st.frozen=10; }
+                const angle = Math.atan2(dy, dx);
+                const overlap = (game.player.r + game.enemy.r - dist) / 2;
+                
+                // ブラックホール引き寄せ中は位置補正のみ軽減（速度は通常通り反発）
+                const bhPhysMod = (game.player.st.pulledByBlackHole > 0 || game.enemy.st.pulledByBlackHole > 0) ? 0.5 : 1.0;
+                
+                game.player.x -= Math.cos(angle) * overlap * bhPhysMod; game.player.y -= Math.sin(angle) * overlap * bhPhysMod;
+                game.enemy.x += Math.cos(angle) * overlap * bhPhysMod; game.enemy.y += Math.sin(angle) * overlap * bhPhysMod;
+                const v1x = game.player.vx, v1y = game.player.vy; const v2x = game.enemy.vx, v2y = game.enemy.vy;
+                const nx = Math.cos(angle), ny = Math.sin(angle); const tx = -ny, ty = nx; 
+                const v1n = v1x * nx + v1y * ny; const v1t = v1x * tx + v1y * ty;
+                const v2n = v2x * nx + v2y * ny; const v2t = v2x * tx + v2y * ty;
+                const m1 = game.player.mass, m2 = game.enemy.mass;
+                const v1n_next = (v1n * (m1 - m2) + 2 * m2 * v2n) / (m1 + m2);
+                const v2n_next = (v2n * (m2 - m1) + 2 * m1 * v1n) / (m1 + m2);
+                game.player.vx = (v1n_next * nx + v1t * tx) * CONFIG.rebound;
+                game.player.vy = (v1n_next * ny + v1t * ty) * CONFIG.rebound;
+                game.enemy.vx = (v2n_next * nx + v2t * tx) * CONFIG.rebound;
+                game.enemy.vy = (v2n_next * ny + v2t * ty) * CONFIG.rebound;
+
+                // 引き寄せ中に衝突後の速度が極端に小さい場合、わずかに分離インパルスを与えて停止を回避
+                const bothPulled = (game.player.st.pulledByBlackHole > 0) || (game.enemy.st.pulledByBlackHole > 0);
+                if (bothPulled) {
+                    const pSp = Math.sqrt(game.player.vx*game.player.vx + game.player.vy*game.player.vy);
+                    const eSp = Math.sqrt(game.enemy.vx*game.enemy.vx + game.enemy.vy*game.enemy.vy);
+                    if (pSp < 4 && eSp < 4) {
+                        const sep = 2.0;
+                        game.player.vx -= nx * sep; game.player.vy -= ny * sep;
+                        game.enemy.vx += nx * sep; game.enemy.vy += ny * sep;
+                    }
+                }
+                const impact = Math.sqrt((v1x-v2x)**2 + (v1y-v2y)**2);
+                // ブラックホール引き寄せ中は衝突ダメージを大幅軽減
+                const bhPullMod = (game.player.st.pulledByBlackHole > 0 || game.enemy.st.pulledByBlackHole > 0) ? 0.1 : 1.0;
+                if(impact > CONFIG.damageThreshold) {
+                    const spd1 = Math.sqrt(v1x**2 + v1y**2), spd2 = Math.sqrt(v2x**2 + v2y**2);
+                    let pDmg=0, eDmg=0;
+                    if (spd1 > spd2 * 1.2) {
+                        let dmg = impact * 4.0 + spd1 * 2.0; if (game.player.has('heavy_metal')) dmg *= 1.5;
+                        eDmg = dmg;
+                        if(game.player.has('vampire')) { game.player.hp = Math.min(game.player.hp+dmg*0.1, game.player.maxHp); spawnSkillText("ABSORB", game.player.x, game.player.y-60, "#00ff00"); }
+                        if(game.enemy.has('spike_armor')) { pDmg += dmg*0.3; createPt(game.player.x, game.player.y, 'red', 5); }
+                    } else if (spd2 > spd1 * 1.2) {
+                        let dmg = impact * 4.0 + spd2 * 2.0; if (game.enemy.has('heavy_metal')) dmg *= 1.5;
+                        pDmg = dmg;
+                        if(game.enemy.has('vampire')) { game.enemy.hp = Math.min(game.enemy.hp+dmg*0.1, game.enemy.maxHp); }
+                        if(game.player.has('spike_armor')) { eDmg += dmg*0.3; createPt(game.enemy.x, game.enemy.y, 'red', 5); }
+                    } else { pDmg = impact; eDmg = impact; }
+                    if (game.player.has('ghost_body') && game.player.hp > game.player.maxHp*0.9 && game.player.st.ghostCD <= 0 && pDmg > 0) { pDmg = 0; game.player.st.ghostCD = 600; spawnSkillText("GHOST!", game.player.x, game.player.y-60, "gray"); }
+                    if (game.enemy.has('ghost_body') && game.enemy.hp > game.enemy.maxHp*0.9 && game.enemy.st.ghostCD <= 0 && eDmg > 0) { eDmg = 0; game.enemy.st.ghostCD = 600; spawnSkillText("GHOST!", game.enemy.x, game.enemy.y-60, "gray"); }
+                    // ブラックホール引き寄せ中のダメージ軽減を適用
+                    pDmg *= bhPullMod; eDmg *= bhPullMod;
+                    if(pDmg>0){game.player.hp-=pDmg; createPt(game.player.x,game.player.y,'white',10);}
+                    if(eDmg>0){game.enemy.hp-=eDmg; createPt(game.enemy.x,game.enemy.y,'white',10);}
+                    if (game.player.st.nFire) { game.enemy.st.burn=600; spawnSkillText("BURN!", game.enemy.x, game.enemy.y-50, "orange"); }
+                    if (game.enemy.has('parting_gift')) game.projectiles.push(new Projectile(game.enemy.x, game.enemy.y, 0, game.enemy, 'cluster')); 
+                    if (game.player.has('reflector') && game.player.st.guarding) { game.enemy.vx*=2; game.enemy.vy*=2; spawnSkillText("REFLECT", game.player.x, game.player.y-60, "cyan"); }
+                    game.shake = Math.min(impact, 20); playSound('hit', Math.min(impact/30, 1.0));
+                    
+                    // ▼ 追加: 衝突時にステルス待機リセット
+                    if(pDmg>0 && game.player.has('stealth')) game.player.st.stealthIdle = 0;
+                    if(eDmg>0 && game.enemy.has('stealth')) game.enemy.st.stealthIdle = 0;
+                    // ▲
+
+                    checkWin();
+                }
+            }
+        }
+    }
+    
+    // カメラ制御
+    let camTargetX = (game.player.x + game.enemy.x) / 2;
+    let camTargetY = (game.player.y + game.enemy.y) / 2;
+    let targetScale = 1.0;
+
+    if (game.enemy.st.isStealth) {
+        camTargetX = game.player.x;
+        camTargetY = game.player.y;
+        targetScale = 0.4;
+    } else {
+        const dist = Math.sqrt((game.player.x - game.enemy.x)**2 + (game.player.y - game.enemy.y)**2);
+        targetScale = Math.min(1.0, 720 / (dist + 300) * 1.2);
+        targetScale = Math.max(targetScale, 0.4); 
+    }
+
+    game.camera.x += (camTargetX - game.camera.x) * 0.1; 
+    game.camera.y += (camTargetY - game.camera.y) * 0.1; 
+    game.camera.scale += (targetScale - game.camera.scale) * 0.05;
+
+    if(game.shake>0)game.shake*=0.85;else game.shake=0;
+    domRefs.pHp.style.width=(game.player.hp/1000*100)+'%'; domRefs.eHp.style.width=(game.enemy.hp/1000*100)+'%';
+    // 必殺コアゲージ更新
+    const pC = Math.max(0, Math.min(3, game.player.st.ultCores||0));
+    const eC = Math.max(0, Math.min(3, game.enemy.st.ultCores||0));
+    for(let i=0;i<3;i++){
+        const pEl = domRefs.pCores[i];
+        const eEl = domRefs.eCores[i];
+        if(pEl) pEl.className = 'core-slot' + ((i+1)<=pC ? ' filled-p' : '');
+        if(eEl) eEl.className = 'core-slot' + ((i+1)<=eC ? ' filled-e' : '');
+    }
+}
+function checkWin() {
+    if(game.enemy.hp <= 0) { game.enemy.hp=0; game.isOver=true; game.enemy.vis=false; playSound('shatter',1); for(let i=0;i<60;i++)createPt(game.enemy.x,game.enemy.y,'red',1); document.getElementById('win-msg').textContent="YOU WIN!"; setTimeout(()=>{document.getElementById('victory-screen').style.display='flex';},1000); }
+    if(game.player.hp <= 0) { game.player.hp=0; game.isOver=true; game.player.vis=false; playSound('shatter',1); for(let i=0;i<60;i++)createPt(game.player.x,game.player.y,'blue',1); document.getElementById('win-msg').textContent="YOU LOSE"; setTimeout(()=>{document.getElementById('victory-screen').style.display='flex';},1000); }
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height); 
+    if (!game.player) return;
+
+    // フレーム内で1回だけ現在時刻を取得し、パルス計算に使い回す
+    const now = Date.now();
+
+    ctx.save(); 
+    ctx.translate(canvas.width/2,canvas.height/2);
+    const finalScale = drawScale * game.camera.scale;
+    ctx.scale(finalScale, finalScale);
+    ctx.translate(-game.camera.x+(Math.random()-.5)*game.shake,-game.camera.y+(Math.random()-.5)*game.shake);
+    
+    ctx.strokeStyle='#00ffff'; ctx.lineWidth=4; ctx.shadowBlur=20; ctx.shadowColor='#00ffff';
+    const bs = CONFIG.worldSize/2; ctx.beginPath(); ctx.rect(-bs, -bs, CONFIG.worldSize, CONFIG.worldSize); ctx.stroke(); ctx.shadowBlur=0; 
+    ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2; 
+    const viewW = canvas.width/finalScale, viewH = canvas.height/finalScale;
+    const sx=Math.floor((game.camera.x-viewW)/200)*200, ex=Math.ceil((game.camera.x+viewW)/200)*200;
+    const sy=Math.floor((game.camera.y-viewH)/200)*200, ey=Math.ceil((game.camera.y+viewH)/200)*200;
+    ctx.beginPath(); for(let x=sx;x<=ex;x+=200){ctx.moveTo(x,sy);ctx.lineTo(x,ey);} for(let y=sy;y<=ey;y+=200){ctx.moveTo(sx,y);ctx.lineTo(ex,y);} ctx.stroke();
+
+    // 必殺コアの描画
+    for(let c of game.cores){
+        const pulse = Math.sin(c.pulse) * 0.5 + 0.5;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        // 外周グローリング
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r, 0, Math.PI*2);
+        ctx.strokeStyle = `rgba(255, 255, 120, ${0.5 + 0.5*pulse})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'yellow';
+        ctx.shadowBlur = 15 * (0.5 + pulse);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        // 内側の光点
+        ctx.beginPath();
+        ctx.arc(0, 0, 4 + pulse*3, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(255, 255, 120, 0.9)';
+        ctx.fill();
+        // 微弱なオーラ
+        ctx.beginPath();
+        ctx.arc(0, 0, c.r*0.6 + pulse*6, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(255, 255, 120, 0.15)';
+        ctx.fill();
+        ctx.restore();
+    }
+    
+    game.enemy.draw(ctx); game.player.draw(ctx);
+    for(let c of game.clones) c.draw(ctx);
+    for(let p of game.particles){ ctx.globalAlpha=p.life; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,3,0,6.28); ctx.fill(); } ctx.globalAlpha=1;
+    for(let t of game.projectiles) t.draw(ctx);
+    for(let tb of game.thunderbolts) tb.draw(ctx);
+    for(let st of game.skillTexts) { ctx.fillStyle=st.c; ctx.font="bold 40px Arial"; ctx.textAlign="center"; ctx.shadowColor="black"; ctx.shadowBlur=4; ctx.globalAlpha=st.life/40; const sc=1+(40-st.life)/20; ctx.save(); ctx.translate(st.x,st.y); ctx.scale(sc,sc); ctx.fillText(st.t,0,0); ctx.restore(); }
+    ctx.globalAlpha=1; ctx.shadowBlur=0;
+
+    if (game.player.has('sniper_scope') && game.enemy && game.enemy.aimAngle !== null && !game.isOver && battleMode !== 'EvE') {
+         ctx.save(); ctx.translate(game.enemy.x, game.enemy.y); ctx.rotate(game.enemy.aimAngle);
+         const chargeLen = 70 + game.enemy.chargeVal * 100;
+         ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(chargeLen, 0); ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 4; ctx.setLineDash([]); ctx.stroke();
+         ctx.restore();
+    }
+
+    ctx.restore(); 
+
+    // コア位置インジケーター（画面外の場合のみ矢印で方向を示す）
+    for(let core of game.cores) {
+        // ワールド座標からスクリーン座標に変換
+        const screenX = (core.x - game.camera.x) * finalScale + canvas.width/2;
+        const screenY = (core.y - game.camera.y) * finalScale + canvas.height/2;
+        
+        const margin = 60;
+        const isOnScreen = screenX >= margin && screenX <= canvas.width - margin && 
+                          screenY >= margin && screenY <= canvas.height - margin;
+        
+        // 画面内にある場合は何も表示しない
+        if(isOnScreen) continue;
+        
+        // 画面外なので矢印を表示
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const dx = core.x - game.camera.x;
+        const dy = core.y - game.camera.y;
+        const angle = Math.atan2(dy, dx);
+        
+        // 矩形の画面端との交点を計算
+        let edgeX, edgeY;
+        const halfW = canvas.width / 2 - margin;
+        const halfH = canvas.height / 2 - margin;
+        
+        // 角度から画面端の位置を決定
+        const tx = Math.cos(angle);
+        const ty = Math.sin(angle);
+        
+        // 垂直・水平の境界との交点を計算
+        const tToEdgeX = (tx > 0 ? halfW : -halfW) / tx;
+        const tToEdgeY = (ty > 0 ? halfH : -halfH) / ty;
+        
+        // より近い方の境界を使用
+        const t = Math.min(Math.abs(tToEdgeX), Math.abs(tToEdgeY));
+        edgeX = centerX + tx * t;
+        edgeY = centerY + ty * t;
+        
+        // 矢印を描画
+        ctx.save();
+        ctx.translate(edgeX, edgeY);
+        ctx.rotate(angle);
+        
+        const pulse = Math.sin(now * 0.01) * 0.3 + 0.7;
+        ctx.fillStyle = `rgba(255, 255, 120, ${pulse})`;
+        ctx.strokeStyle = `rgba(255, 255, 0, ${pulse})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'yellow';
+        ctx.shadowBlur = 10;
+        
+        // 矢印の形
+        ctx.beginPath();
+        ctx.moveTo(20, 0);
+        ctx.lineTo(-10, -15);
+        ctx.lineTo(-10, 15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        
+        ctx.shadowBlur = 0;
+        ctx.restore();
+    }
+
+    if (battleMode !== 'EvE') {
+        const types = [2, 3]; 
+        const p = game.player;
+        let x = canvas.width / 2 - 30;
+        const y = 80;
+
+        types.forEach(t => {
+            const hasGear = Array.from(p.gears).some(id => GEAR_DATA.find(g => g.id === id).type === t);
+            if (hasGear) {
+                const cd = p.cooldowns['type'+t];
+                if (cd > 0) {
+                     ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI*2);
+                     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; ctx.fill();
+                     ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+                     ctx.beginPath(); ctx.moveTo(x, y);
+                     ctx.arc(x, y, 18, -Math.PI/2, -Math.PI/2 + (Math.PI*2 * (cd/300)), false);
+                     ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.fill();
+                }
+                x += 60;
+            }
+        });
+
+        // 必殺チャージ完了インジケータ（文字無しの光エフェクト）
+        if (input.right.ultimateReady && (p.has('tornado') || p.has('black_hole') || p.has('thunderbolt'))) {
+            const pulse = Math.sin(now * 0.02) * 0.25 + 0.75;
+            const ringR = 80;
+            let color = 'rgba(255,180,0,0.9)'; // tornadoのてフォルト
+            if (p.has('black_hole')) color = 'rgba(150,0,255,0.9)'; // black_holeのてフォルト
+            if (p.has('thunderbolt')) color = 'rgba(255,255,0,0.9)'; // thunderboltのてフォルト
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, 40, ringR, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${color.slice(5,-3)},${0.6 * pulse})`;
+            ctx.lineWidth = 10;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 20 * pulse;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+    }
+    
+    if (battleMode !== 'EvE') {
+        if (input.left.active) {
+            const maxDist = 60 * drawScale; 
+            const ldx = input.left.cx - input.left.sx;
+            const ldy = input.left.cy - input.left.sy;
+            const lDist = Math.sqrt(ldx*ldx + ldy*ldy);
+            let stickX = input.left.cx;
+            let stickY = input.left.cy;
+            if (lDist > maxDist) { stickX = input.left.sx + (ldx/lDist) * maxDist; stickY = input.left.sy + (ldy/lDist) * maxDist; }
+            ctx.beginPath(); ctx.arc(input.left.sx, input.left.sy, maxDist, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 170, 255, 0.2)'; ctx.fill(); ctx.strokeStyle = 'rgba(0, 170, 255, 0.5)'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath(); ctx.arc(stickX, stickY, 35 * drawScale, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0, 170, 255, 0.8)'; ctx.fill();
+        }
+
+        const isTouching = input.right.active;
+        if (isTouching) {
+            const dx=input.right.cx-BTN.x, dy=input.right.cy-BTN.y;
+            const dist = Math.sqrt(dx*dx+dy*dy);
+            const limit = 110*drawScale;
+            let kx=BTN.x+dx, ky=BTN.y+dy;
+            if(dist>limit){ kx=BTN.x+(dx/dist)*limit; ky=BTN.y+(dy/dist)*limit; }
+
+            const isAuto = dist < CONFIG.slideThreshold;
+            ctx.beginPath(); ctx.arc(BTN.x, BTN.y, CONFIG.slideThreshold, 0, Math.PI*2); 
+            ctx.fillStyle=isAuto ? 'rgba(0,255,100,0.3)' : 'transparent'; ctx.fill();
+            ctx.strokeStyle=isAuto ? '#00ff66' : 'rgba(255,255,255,0.1)'; ctx.lineWidth=2; ctx.stroke();
+            
+            ctx.beginPath(); ctx.arc(BTN.x, BTN.y, limit, 0, Math.PI*2); ctx.strokeStyle='rgba(255,100,100,0.3)'; ctx.stroke();
+            
+            // 必殺チャージ完了時の表示
+            if (input.right.ultimateReady && (game.player.has('tornado') || game.player.has('black_hole') || game.player.has('thunderbolt'))) {
+                const pulse = Math.sin(now * 0.01) * 0.3 + 0.7;
+                let color = '#ffaa00'; // tornadoのてフォルト
+                let label = 'ULTIMATE';
+                if (game.player.has('black_hole')) {
+                    color = '#aa00ff'; // black_holeのてフォルト
+                } else if (game.player.has('thunderbolt')) {
+                    color = '#ffff00'; // thunderboltのてフォルト
+                }
+                ctx.beginPath(); 
+                ctx.arc(BTN.x, BTN.y, limit + 15, 0, Math.PI*2);
+                ctx.strokeStyle = `${color}`; 
+                ctx.lineWidth = 6; 
+                ctx.shadowBlur = 20; 
+                ctx.shadowColor = color;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                
+                ctx.fillStyle = color;
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('⚡READY⚡', BTN.x, BTN.y + limit + 35);
+            }
+            
+            ctx.beginPath(); ctx.arc(kx, ky, 35*drawScale, 0, Math.PI*2); ctx.fillStyle='rgba(255,100,100,0.6)'; ctx.fill();
+            
+            ctx.save(); ctx.translate(canvas.width/2,canvas.height/2); ctx.scale(finalScale, finalScale); ctx.translate(-game.camera.x,-game.camera.y); ctx.translate(game.player.x, game.player.y);
+            let ang = Math.atan2(dy, dx);
+            const spin = Math.abs(input.right.spinAmount*57.3);
+            const useCurve = game.player.has('curve') && spin > 200;
+            if(isAuto) {
+                const target = getTarget(game.player, game.enemy);
+                if(target) ang = Math.atan2(target.y-game.player.y, target.x-game.player.x);
+            }
+            
+             if (game.player.has('guard_stance')) {
+                const toEnemyAng = Math.atan2(game.enemy.y - game.player.y, game.enemy.x - game.player.x);
+                ctx.restore(); 
+                ctx.beginPath(); 
+                ctx.arc(BTN.x, BTN.y, limit, toEnemyAng + Math.PI/2, toEnemyAng + 3*Math.PI/2);
+                ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(100, 200, 255, 0.4)'; ctx.stroke();
+                ctx.save(); ctx.translate(canvas.width/2,canvas.height/2); ctx.scale(finalScale, finalScale); ctx.translate(-game.camera.x,-game.camera.y); ctx.translate(game.player.x, game.player.y);
+            }
+
+            if (game.player.has('sniper_scope')) {
+                 ctx.save(); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(2000, 0); 
+                 ctx.strokeStyle = 'rgba(255, 0, 0, 0.6)'; ctx.lineWidth = 2; ctx.setLineDash([50, 20]); ctx.stroke(); ctx.restore();
+                 const chargeTime = Date.now() - input.right.startTime;
+                 const ratio = Math.min(chargeTime / CONFIG.maxChargeTime, 1.0);
+                 const ultimateRatio = game.player.has('tornado') ? Math.min(Math.max((chargeTime - CONFIG.maxChargeTime) / (CONFIG.ultimateChargeTime - CONFIG.maxChargeTime), 0), 1.0) : 0;
+                 ctx.rotate(ang); 
+                 const l = 70 + ratio * 100;
+                 
+                 // 必殺チャージ完了時は金色に光る
+                 if (input.right.ultimateReady) {
+                     const glow = Math.sin(now * 0.02) * 0.3 + 0.7;
+                     ctx.strokeStyle = `rgba(255, 200, 0, ${glow})`;
+                     ctx.lineWidth = 6;
+                     ctx.shadowBlur = 20;
+                     ctx.shadowColor = '#ffaa00';
+                 } else {
+                     ctx.strokeStyle = ultimateRatio > 0 ? `rgba(255, ${255 - ultimateRatio*155}, 0, 0.8)` : 'rgba(255,255,255,0.8)'; 
+                     ctx.lineWidth = 3 + ultimateRatio * 2;
+                 } 
+                 ctx.beginPath(); ctx.moveTo(40,0); ctx.lineTo(l,0); ctx.stroke();
+                 if (ultimateRatio > 0) {
+                     ctx.shadowBlur = 15 * ultimateRatio; ctx.shadowColor = 'orange';
+                     ctx.strokeStyle = `rgba(255, ${200 - ultimateRatio*100}, 0, ${ultimateRatio})`;
+                     ctx.lineWidth = 8 * ultimateRatio;
+                     ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(l + 30, 0); ctx.stroke();
+                     ctx.shadowBlur = 0;
+                 }
+            }
+            else if(useCurve) {
+                ctx.rotate(ang); ctx.strokeStyle='cyan'; ctx.lineWidth=3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(40,0);
+                let simX=40, simY=0, simVx=35, simVy=0, simCurve=(input.right.spinAmount>0)?0.08:-0.08; if(game.player.st.atk) simVx*=1.25;
+                for(let i=0; i<25; i++) { const c=Math.cos(simCurve), s=Math.sin(simCurve), nx=simVx*c-simVy*s, ny=simVx*s+simVy*c; simVx=nx*CONFIG.friction; simVy=ny*CONFIG.friction; simCurve*=0.96; simX+=simVx; simY+=simVy; ctx.lineTo(simX, simY); } ctx.stroke();
+            } else {
+                const chargeTime = Date.now() - input.right.startTime;
+                const ratio = Math.min(chargeTime / CONFIG.maxChargeTime, 1.0);
+                const ultimateRatio = game.player.has('tornado') ? Math.min(Math.max((chargeTime - CONFIG.maxChargeTime) / (CONFIG.ultimateChargeTime - CONFIG.maxChargeTime), 0), 1.0) : 0;
+                ctx.rotate(ang); 
+                const l = 70 + ratio * 100;
+                
+                // 必殺チャージ完了時は金色に光る
+                if (input.right.ultimateReady) {
+                     const glow = Math.sin(now * 0.02) * 0.3 + 0.7;
+                    ctx.strokeStyle = `rgba(255, 200, 0, ${glow})`;
+                    ctx.lineWidth = 6;
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ffaa00';
+                } else {
+                    ctx.strokeStyle = ultimateRatio > 0 ? `rgba(255, ${255 - ultimateRatio*155}, 0, 0.8)` : 'rgba(255,255,255,0.8)'; 
+                    ctx.lineWidth = 3 + ultimateRatio * 2;
+                } 
+                ctx.beginPath(); ctx.moveTo(40,0); ctx.lineTo(l,0); ctx.stroke();
+                if (ultimateRatio > 0) {
+                    ctx.shadowBlur = 15 * ultimateRatio; ctx.shadowColor = 'orange';
+                    ctx.strokeStyle = `rgba(255, ${200 - ultimateRatio*100}, 0, ${ultimateRatio})`;
+                    ctx.lineWidth = 8 * ultimateRatio;
+                    ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(l + 30, 0); ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+            }
+            ctx.restore();
+        } 
+    }
+}
+
+function loop(){ 
+    if(game.isRunning) { 
+        if (!game.player || !game.enemy) { animationId = requestAnimationFrame(loop); return; }
+        update(); 
+        draw(); 
+        animationId = requestAnimationFrame(loop); 
+    } 
+}
+init();
+</script>
+</body>
+</html>
